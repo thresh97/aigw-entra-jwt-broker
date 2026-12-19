@@ -34,7 +34,7 @@ TMP=$(umask 077 && mktemp -d)
 make_config() { # <ws id> <name> <strategy json> <targets json>
   python3 -c 'import json,sys;print(json.dumps({"name":sys.argv[1],"workspace_id":sys.argv[2],"config":{"strategy":json.loads(sys.argv[3]),"targets":json.loads(sys.argv[4])}}))' \
     "$2" "$1" "$3" "$4" > "$TMP/cfg.json"
-  run airs-cli aigateway configs create --file "$TMP/cfg.json" --output json >/dev/null
+  run airs-cli gateway configs create --file "$TMP/cfg.json" --output json >/dev/null
 }
 
 for role in finance hr; do
@@ -43,7 +43,7 @@ for role in finance hr; do
 
   # ---- Workspace: an existing one (workspace create failed with 400 invalid_resource_type on the lab tenants, 2026-10-23), looked up by slug
   want_slug=$(printf '%s' "WS_${R}_SLUG"); want_slug="${!want_slug}"
-  ws=$(airs-cli aigateway workspaces get "$want_slug" --output json 2>/dev/null || true)
+  ws=$(airs-cli gateway workspaces get "$want_slug" --output json 2>/dev/null || true)
   WS_ID=$(printf '%s' "$ws" | obj "d.get('id','')")
   WS_SLUG=$(printf '%s' "$ws" | obj "d.get('slug','')")
   [[ -n "$WS_ID" && "$WS_SLUG" == "$want_slug" ]] || die "workspace $want_slug not found"
@@ -53,7 +53,7 @@ for role in finance hr; do
   # ---- Configs a, b, c
   target() { python3 -c 'import json,sys;print(json.dumps({"provider":"anthropic","custom_host":sys.argv[1],"api_key":"mock-not-used"}))' "$1"; }
   good=$(target "$UPSTREAM_HOST"); bad=$(target "$BAD_HOST")
-  cfgs() { airs-cli aigateway configs list --workspace "$WS_ID" --output json; }
+  cfgs() { airs-cli gateway configs list --workspace "$WS_ID" --output json; }
   for spec in 'a|{"mode":"single"}|['"$good"']' \
               'b|{"mode":"fallback","on_status_codes":[400,404]}|['"$bad,$good"']' \
               'c|{"mode":"fallback","on_status_codes":[400,404]}|['"$bad,$bad,$good"']'; do
@@ -68,12 +68,12 @@ for role in finance hr; do
   # The workspace is shared, so keep its other defaults: save the original defaults object once (teardown restores it)
   # and send the original merged with our config rather than a bare object.
   a_id=$(state_get "CONFIG_${R}_A_ID")
-  orig=$(airs-cli aigateway workspaces get "$WS_ID" --output json | obj "json.dumps(d.get('defaults') or {})")
+  orig=$(airs-cli gateway workspaces get "$WS_ID" --output json | obj "json.dumps(d.get('defaults') or {})")
   [[ -n "$(state_get "DEFAULTS_${R}_ORIG")" ]] || state_set "DEFAULTS_${R}_ORIG" "$orig"
   cur=$(printf '%s' "$orig" | obj "d.get('user_api_key_config') or ''")
   if [[ "$cur" != "$a_id" ]]; then
     merged=$(python3 -c 'import json,sys;d=json.loads(sys.argv[1]);d["user_api_key_config"]=sys.argv[2];print(json.dumps({k:v for k,v in d.items() if v is not None}))' "$orig" "$a_id")
-    run airs-cli aigateway workspaces update "$WS_ID" --defaults "$merged" --output json >/dev/null
+    run airs-cli gateway workspaces update "$WS_ID" --defaults "$merged" --output json >/dev/null
   fi
 done
 

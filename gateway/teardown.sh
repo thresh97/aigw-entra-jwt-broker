@@ -18,18 +18,18 @@ for R in FINANCE HR; do
   # The API rejects null values, so drop them; a key that was null (user_api_key_config) is cleared with "". Unverified:
   # the read-back below shows whether the default really went back.
   payload=$(python3 -c 'import json,sys;d=json.loads(sys.argv[1]);o={k:v for k,v in d.items() if v is not None};o.setdefault("user_api_key_config","");print(json.dumps(o))' "$orig")
-  del "defaults of workspace $id" airs-cli aigateway workspaces update "$id" --defaults "$payload" --output json
-  log "$R defaults now: $(airs-cli aigateway workspaces get "$id" --output json | obj "json.dumps(d.get('defaults'))")"
+  del "defaults of workspace $id" airs-cli gateway workspaces update "$id" --defaults "$payload" --output json
+  log "$R defaults now: $(airs-cli gateway workspaces get "$id" --output json | obj "json.dumps(d.get('defaults'))")"
 done
 for R in FINANCE HR; do
   for n in A B C; do
-    id=$(state_get "CONFIG_${R}_${n}_ID"); [[ -z "$id" ]] || del "config $id" airs-cli aigateway configs delete "$id" --force --output json
+    id=$(state_get "CONFIG_${R}_${n}_ID"); [[ -z "$id" ]] || del "config $id" airs-cli gateway configs delete "$id" --force --output json
   done
 done
 (( DRY_RUN )) || rm -f "$HERE/../infra/policy.auto.tfvars"
 echo "Leftover configs by prefix (should be empty):"
 for R in FINANCE HR; do
   id=$(state_get "WORKSPACE_${R}_ID"); [[ -n "$id" ]] || continue
-  airs-cli aigateway configs list --workspace "$id" --output json | jx "'\n'.join(c.get('name','') for c in d if c.get('name','').startswith('$PREFIX'))"
+  airs-cli gateway configs list --workspace "$id" --output json | jx "'\n'.join(c.get('name','') for c in d if c.get('name','').startswith('$PREFIX'))"
 done
 (( DRY_RUN )) || rm -f "$STATE"
